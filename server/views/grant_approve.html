@@ -1,0 +1,117 @@
+{# 授权审批确认页。
+
+   这个页面的存在本身就是一条安全措施：邮件里的链接是 GET，而 GET **不产生
+   任何状态变更**，只把申请信息渲染出来。真正的批准/拒绝是页面上的 POST 表单。
+
+   为什么必须这样拆：企业邮箱的安全网关会对邮件正文里的链接做自动预取以判定
+   是否恶意。如果 GET 就能批准，等于每封审批邮件一发出就自动同意了 —— 审批
+   这道关卡会静默失效，而且没人会发现。
+
+   隐藏字段 confirm=yes 是第二道保险，防止某些客户端把表单当普通链接提交。
+
+   放在 server/views/ 而不是 server/templates/：后者是 vite 的构建输出目录，
+   `npm run build` 会把里面的东西清空。
+
+   mode = "confirm" | "result" | "invalid"
+#}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" sizes="132x128" href="/assets/favicon.png">
+<link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+<meta name="robots" content="noindex, nofollow">
+<title>项目访问授权 · 原型极速分享平台</title>
+<style>
+  :root { color-scheme: light; --bg:{{ ui_theme.light.pageBg }};
+          --card:{{ ui_theme.light.cardBg }}; --fg:{{ ui_theme.light.textPrimary }};
+          --muted:{{ ui_theme.light.textSecondary }}; --line:{{ ui_theme.light.border }};
+          --brand:{{ ui_theme.light.primary }}; --radius:{{ ui_theme.light.cardRadius }}px;
+          --control-radius:{{ ui_theme.light.controlRadius }}px;
+          --ok:#137333; --err:#c5221f; }
+  @media (prefers-color-scheme: dark) {
+    :root { color-scheme:dark; --bg:{{ ui_theme.dark.pageBg }};
+            --card:{{ ui_theme.dark.cardBg }}; --fg:{{ ui_theme.dark.textPrimary }};
+            --muted:{{ ui_theme.dark.textSecondary }}; --line:{{ ui_theme.dark.border }};
+            --brand:{{ ui_theme.dark.primary }}; --radius:{{ ui_theme.dark.cardRadius }}px;
+            --control-radius:{{ ui_theme.dark.controlRadius }}px;
+            --ok:#81c995; --err:#f28b82; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; min-height:100dvh; display:flex; align-items:center;
+         justify-content:center; background:var(--bg); color:var(--fg);
+         font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",
+                     "Microsoft YaHei",sans-serif; padding:24px;
+         padding-bottom:max(24px, env(safe-area-inset-bottom)); }
+  .card { background:var(--card); width:100%; max-width:460px; min-width:0;
+          padding:32px 36px; overflow-wrap:anywhere;
+          border-radius:var(--radius); box-shadow:0 1px 3px rgba(0,0,0,.12); }
+  h1 { font-size:18px; margin:0 0 6px; }
+  .sub { font-size:13px; color:var(--muted); margin:0 0 20px; line-height:1.6; }
+  table { border-collapse:collapse; width:100%; margin:0 0 24px; font-size:14px; }
+  td { padding:6px 0; vertical-align:top; line-height:1.6; }
+  td.k { color:var(--muted); white-space:nowrap; padding-right:16px; width:78px; }
+  td.v { word-break:break-all; }
+  .actions { display:flex; gap:12px; }
+  form { flex:1; margin:0; }
+  button { width:100%; min-height:44px; padding:11px; font-size:14px; font-weight:500;
+           border:0; border-radius:var(--control-radius); cursor:pointer; }
+  button.agree { background:var(--brand); color:#fff; }
+  button.reject { background:transparent; color:var(--fg);
+                  border:1px solid var(--line); }
+  .note { font-size:12px; color:var(--muted); margin:20px 0 0; line-height:1.6; }
+  .big { font-size:15px; line-height:1.7; margin:0 0 8px; }
+  .big.ok { color:var(--ok); }
+  .big.err { color:var(--err); }
+  @media (max-width:480px) {
+    body { padding:16px; padding-bottom:max(16px, env(safe-area-inset-bottom)); }
+    .card { padding:24px 20px; }
+  }
+  @media (max-width:360px) {
+    .actions { flex-direction:column; }
+    .actions form { width:100%; }
+  }
+</style>
+</head>
+<body>
+<div class="card">
+{% if mode == 'confirm' %}
+  <h1>项目访问授权申请</h1>
+  <p class="sub">请确认后选择处理方式。打开本页面尚未做出任何决定。</p>
+  <table>
+    <tr><td class="k">申请人</td><td class="v">{{ applicant_name }}</td></tr>
+    <tr><td class="k">部门</td><td class="v">{{ applicant_dept }}</td></tr>
+    <tr><td class="k">邮箱</td><td class="v">{{ applicant_email }}</td></tr>
+    <tr><td class="k">申请项目</td><td class="v">{{ project_title }}</td></tr>
+    <tr><td class="k">申请时间</td><td class="v">{{ requested_at }}</td></tr>
+  </table>
+  <div class="actions">
+    <form method="POST" action="/grants/approve">
+      <input type="hidden" name="t" value="{{ token }}">
+      <input type="hidden" name="confirm" value="yes">
+      <input type="hidden" name="decision" value="approve">
+      <button type="submit" class="agree">同意</button>
+    </form>
+    <form method="POST" action="/grants/approve">
+      <input type="hidden" name="t" value="{{ token }}">
+      <input type="hidden" name="confirm" value="yes">
+      <input type="hidden" name="decision" value="reject">
+      <button type="submit" class="reject">拒绝</button>
+    </form>
+  </div>
+  <p class="note">同意后该申请人即可访问此项目的全部版本，包括后续上传的新版本。
+    授权可以随时在系统的「访问授权」界面撤销。本链接只能使用一次。</p>
+{% elif mode == 'result' %}
+  <h1>处理完成</h1>
+  <p class="big {{ 'ok' if approved else 'err' }}">{{ result_text }}</p>
+  <p class="sub">已通过邮件通知申请人。本链接已失效。</p>
+  <p class="note">如需调整，可登录系统在「访问授权」界面查看与修改。</p>
+{% else %}
+  <h1>链接已失效</h1>
+  <p class="sub">这个审批链接已被使用过、已过期，或者该申请已经被处理。</p>
+  <p class="note">如果仍需处理该申请，请登录系统在「访问授权」界面直接操作。</p>
+{% endif %}
+</div>
+</body>
+</html>

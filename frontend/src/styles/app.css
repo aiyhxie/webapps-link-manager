@@ -1,0 +1,1627 @@
+:root {
+  --wl-primary: #1677ff;
+  --wl-page-bg: #f4f6fb;
+  --wl-header-bg: #ffffff;
+  --wl-sider-bg: #ffffff;
+  --wl-card-bg: #ffffff;
+  --wl-elevated-bg: #ffffff;
+  --wl-input-bg: #f4f6fb;
+  --wl-text-primary: #141414;
+  --wl-text-secondary: #595959;
+  --wl-text-tertiary: #808080;
+  --wl-border: #d9d9d9;
+  --wl-split: #f0f0f0;
+  --wl-accent-soft: #e6f4ff;
+  --wl-accent-strong: #4096ff;
+  --wl-card-radius: 12px;
+  --wl-control-radius: 8px;
+  --wl-shadow-strength: 0.14;
+  --wl-card-shadow: 0 1px 2px rgba(20, 32, 61, 0.14), 0 3px 8px rgba(20, 32, 61, 0.1);
+  --wl-project-card-shadow: var(--wl-card-shadow);
+  --wl-card-hover-shadow: 0 2px 4px rgba(20, 32, 61, 0.18), 0 8px 20px rgba(20, 32, 61, 0.16);
+  --wl-streamer-speed: 4s;
+  --wl-streamer-gradient: linear-gradient(90deg, #03a9f4, #f441a5, #ffeb3b, #09a8f4);
+  --wl-header-streamer: linear-gradient(90deg, transparent 0%, #0958d9 35%, #4096ff 50%, #0958d9 65%, transparent 100%);
+  --wl-intro-gradient: #312e81;
+}
+
+/*
+ * 主题相关的交互态与布局补强。
+ *
+ * 深色模式基于 FinanceHub 参考图使用多档海军蓝：页面 #060d1d、导航
+ * #0f1835、卡片 #142141、浮层 #192442。JS 侧负责 token 和内联基础色，
+ * 这里负责 hover、focus、伪元素动画等内联样式无法表达的状态。
+ */
+
+body.theme-dark {
+  background: var(--wl-page-bg);
+  color: var(--wl-text-primary);
+}
+
+/* ── 卡片：无边框，靠阴影分层 ────────────────────────────────────────────── */
+.wl-card,
+.file-card {
+  border: none !important;
+  transition: box-shadow 0.25s ease, transform 0.25s ease;
+}
+
+.theme-light .wl-card,
+.theme-light .file-card,
+.theme-dark .wl-card,
+.theme-dark .file-card {
+  box-shadow: var(--wl-card-shadow);
+}
+
+/* 深色项目卡保留蓝色层次，但强度由后台参数统一控制。 */
+.theme-dark .file-card.project-card {
+  box-shadow: var(--wl-project-card-shadow);
+}
+
+/* 欢迎卡保留一次性抬升；上传卡和项目卡的 hover 交给共享流光。 */
+@media (hover: hover) and (pointer: fine) {
+  .theme-light .wl-card:hover,
+  .theme-dark .wl-card:hover {
+    box-shadow: var(--wl-card-hover-shadow);
+  }
+}
+
+/*
+ * 上传卡和普通项目卡共用 streamerLight 外部流光。
+ * 四色渐变只在卡片外缘移动，卡片内容和静态基础阴影保持不变。
+ */
+.file-card.streamer-card {
+  --card-streamer-gradient: var(--wl-streamer-gradient);
+  --card-streamer-speed: var(--wl-streamer-speed);
+  --card-streamer-inset: 2.5px;
+  position: relative;
+  isolation: isolate;
+  overflow: visible;
+}
+
+.project-card > .ant-card-body {
+  position: relative;
+  z-index: 1;
+  overflow: hidden;
+  border-radius: inherit;
+  background: inherit;
+}
+
+/* 上传卡没有 ant-card-body，用独立前景层遮住流光中心，仅露出外缘。 */
+.upload-card.streamer-card::before {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  background: inherit;
+  content: '';
+  pointer-events: none;
+}
+
+.upload-card.streamer-card > * {
+  position: relative;
+  z-index: 2;
+}
+
+.streamer-card::after {
+  position: absolute;
+  inset: calc(var(--card-streamer-inset) * -1);
+  z-index: 0;
+  border-radius: calc(var(--wl-card-radius) + var(--card-streamer-inset));
+  content: '';
+  pointer-events: none;
+  background: var(--card-streamer-gradient);
+  background-size: 400% 100%;
+  background-position: 0% 50%;
+  opacity: 0;
+  transform: translateZ(0);
+  transition: opacity 0.5s ease;
+  will-change: background-position, opacity;
+}
+
+.theme-light .streamer-card::after {
+  filter: blur(8px);
+}
+
+.theme-dark .streamer-card::after {
+  filter: blur(10px);
+}
+
+@keyframes card-streamer-flow {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .streamer-card:not(.is-busy):not(.is-drop-target):hover::after {
+    animation: card-streamer-flow var(--card-streamer-speed) linear infinite;
+  }
+
+  .theme-light .streamer-card:not(.is-busy):not(.is-drop-target):hover::after {
+    opacity: 0.4;
+  }
+
+  .theme-dark .streamer-card:not(.is-busy):not(.is-drop-target):hover::after {
+    opacity: 0.6;
+  }
+}
+
+/* 尊重系统的减少动态效果设置：保留静态外光，但不移动背景。 */
+@media (prefers-reduced-motion: reduce) {
+  .streamer-card::after {
+    animation: none !important;
+    background-position: 50% 50%;
+  }
+}
+
+/* 上传中和拖拽落点是业务状态，优先于装饰性流光。 */
+.streamer-card.is-busy::after,
+.streamer-card.is-drop-target::after {
+  opacity: 0 !important;
+  animation: none !important;
+}
+
+.theme-light .file-card.is-drop-target,
+.theme-light .wl-card.is-drop-target {
+  box-shadow:
+    0 0 0 2px rgba(22, 119, 255, 0.55),
+    0 12px 32px rgba(22, 119, 255, 0.18);
+}
+
+.theme-dark .file-card.is-drop-target,
+.theme-dark .wl-card.is-drop-target {
+  box-shadow:
+    0 0 0 2px rgba(79, 124, 255, 0.72),
+    0 14px 36px rgba(13, 35, 88, 0.7),
+    0 0 24px rgba(79, 124, 255, 0.24);
+}
+
+/* ── 导航栏按钮悬停底色 ──────────────────────────────────────────────────── */
+/*
+ * 导航栏的功能入口是 type="text" 的按钮，颜色由内联 style 指定，
+ * 因此这里只改背景，不碰文字色，避免与 JS 侧的取值打架。
+ */
+@media (hover: hover) and (pointer: fine) {
+  .theme-dark .app-header .ant-btn-text:hover {
+    background: rgba(255, 255, 255, 0.14) !important;
+  }
+
+  .theme-light .app-header .ant-btn-text:hover {
+    background: rgba(0, 0, 0, 0.05) !important;
+  }
+}
+
+.theme-dark .app-header .ant-btn-text:focus-visible {
+  background: rgba(255, 255, 255, 0.14) !important;
+}
+
+.theme-light .app-header .ant-btn-text:focus-visible {
+  background: rgba(0, 0, 0, 0.05) !important;
+}
+
+.theme-dark .app-header .ant-btn-text:active {
+  background: rgba(255, 255, 255, 0.2) !important;
+}
+
+.theme-light .app-header .ant-btn-text:active {
+  background: rgba(0, 0, 0, 0.1) !important;
+}
+
+/* ── 侧边栏分组项 ────────────────────────────────────────────────────────── */
+/*
+ * 深色筛选统一使用参考图的三档文字：选中近白、未选中蓝灰、数字弱蓝灰。
+ * 内联样式仍负责浅色主题和选中背景，因此深色文字规则使用 !important 覆盖。
+ * 左侧主色竖条继续承担选中定位，未选中项保留轻量 hover 反馈。
+ */
+.sider-item {
+  position: relative;
+  transition: background 0.18s ease;
+}
+
+.theme-dark .sider-item {
+  color: rgb(170, 179, 194) !important;
+}
+
+.theme-dark .sider-item-active {
+  color: rgb(245 247 255) !important;
+}
+
+.theme-dark .sider-item .anticon {
+  color: inherit;
+}
+
+.theme-dark .sider-item .ant-badge-count {
+  color: rgb(127, 141, 168) !important;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .theme-dark .sider-item:not(.sider-item-active):hover {
+    background: rgba(255, 255, 255, 0.08) !important;
+  }
+
+  .theme-light .sider-item:not(.sider-item-active):hover {
+    background: rgba(0, 0, 0, 0.04) !important;
+  }
+}
+
+.sider-item-active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  border-radius: 0 2px 2px 0;
+  background: var(--wl-accent, #1677ff);
+}
+
+/* ── 徽标包裹的按钮对齐 ──────────────────────────────────────────────────── */
+/*
+ * Badge 渲染成 inline-block 的 span，基线对齐规则与 Space 里其它直接子元素
+ * 不同，于是「访问授权」比左右两个入口低几像素。改成 flex 让它与兄弟节点
+ * 走同一套垂直居中。
+ */
+.nav-badge {
+  display: flex !important;
+  align-items: center;
+}
+
+/* ── 主布局与移动端适配 ─────────────────────────────────────────────────── */
+.app-shell {
+  min-height: 100vh !important;
+  min-height: 100dvh !important;
+}
+
+.main-content {
+  min-height: calc(100vh - 66px) !important;
+  min-height: calc(100dvh - 66px) !important;
+}
+
+.mobile-more-btn {
+  display: none !important;
+}
+
+.mobile-menu-label {
+  display: flex;
+  min-width: 150px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+@media (max-width: 768px) {
+  html,
+  body,
+  #root {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+
+  .app-header {
+    height: calc(66px + env(safe-area-inset-top)) !important;
+    padding: env(safe-area-inset-top) max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left)) !important;
+    line-height: normal !important;
+    gap: 6px;
+  }
+
+  .app-main-layout {
+    margin-top: calc(66px + env(safe-area-inset-top)) !important;
+  }
+
+  .desktop-header-nav,
+  .header-search,
+  .header-title {
+    display: none !important;
+  }
+
+  .mobile-menu-btn,
+  .mobile-more-btn {
+    display: inline-flex !important;
+    min-width: 44px;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .mobile-more-btn {
+    padding-inline: 10px !important;
+  }
+
+  .header-brand {
+    width: auto !important;
+    min-width: 0;
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .header-brand img {
+    display: block;
+    max-width: 100%;
+  }
+
+  .main-content {
+    flex: 0 0 100%;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    min-height: calc(100vh - 66px - env(safe-area-inset-top)) !important;
+    min-height: calc(100dvh - 66px - env(safe-area-inset-top)) !important;
+    overflow-x: hidden;
+  }
+
+  .mobile-search {
+    padding: 12px !important;
+  }
+
+  .app-content-inner {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    padding: 12px !important;
+    /*
+     * 手机端的横向兜底放在这一层（网格自己不再裁剪）。
+     * 两个细节缺一不可：
+     *   clip 而不是 hidden —— 否则纵向也被牵连着裁
+     *   overflow-clip-margin —— 允许在裁剪框外再画 20px，正好容纳卡片阴影，
+     *     不然左右两侧的阴影会贴着 12px 的内边距被切掉
+     */
+    overflow-x: clip;
+    overflow-clip-margin: 20px;
+  }
+
+  .intro-card-shell {
+    margin-bottom: 16px;
+  }
+
+  .intro-card {
+    margin-bottom: 0 !important;
+  }
+
+  .intro-card .ant-card-body {
+    padding: 16px !important;
+    flex-direction: column;
+    align-items: stretch !important;
+    gap: 14px;
+  }
+
+  .intro-sort {
+    width: 100%;
+    margin-left: 0 !important;
+    padding-bottom: 2px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .intro-sort::-webkit-scrollbar {
+    display: none;
+  }
+
+  .intro-sort .ant-btn {
+    min-width: max-content;
+    min-height: 36px;
+  }
+
+  /*
+   * 触屏按下反馈。边框已去掉，所以只用「缩一点 + 阴影收紧」表达按压：
+   * 阴影半径变小会让卡片看起来贴回页面，这与 transform 的缩小是同一个语义，
+   * 两者叠加比单独用任何一个都明确。
+   */
+  .file-card:active,
+  .wl-card:active {
+    transform: scale(0.99);
+  }
+
+  .theme-dark .file-card:active,
+  .theme-dark .wl-card:active {
+    box-shadow:
+      0 1px 2px rgba(2, 7, 18, 0.72),
+      0 4px 12px rgba(9, 24, 58, 0.55);
+  }
+
+  .theme-light .file-card:active,
+  .theme-light .wl-card:active {
+    box-shadow:
+      0 1px 2px rgba(20, 32, 61, 0.1),
+      0 4px 10px rgba(20, 32, 61, 0.1);
+  }
+
+  .sider-item:active {
+    background: rgba(22, 119, 255, 0.12) !important;
+  }
+
+  .ant-btn:not(.ant-btn-sm) {
+    min-height: 44px;
+  }
+
+  .file-card .ant-btn-sm {
+    min-width: 36px;
+    min-height: 36px;
+  }
+
+  .ant-input,
+  .ant-input-affix-wrapper input,
+  textarea.ant-input,
+  .ant-select-selection-search-input,
+  .ant-select-selection-item,
+  .ant-picker-input input {
+    font-size: 16px !important;
+  }
+
+  .ant-drawer-content-wrapper {
+    max-width: 100vw !important;
+  }
+
+  .ant-drawer-header {
+    padding-top: calc(16px + env(safe-area-inset-top)) !important;
+    padding-right: max(16px, env(safe-area-inset-right)) !important;
+    padding-left: max(16px, env(safe-area-inset-left)) !important;
+  }
+
+  .ant-drawer-body {
+    padding-bottom: calc(24px + env(safe-area-inset-bottom)) !important;
+  }
+
+  .ant-modal-wrap {
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+
+  .ant-modal {
+    top: 12px;
+    width: calc(100vw - 24px) !important;
+    max-width: calc(100vw - 24px) !important;
+    margin: 0 auto;
+    padding-bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+
+  .mobile-more-dropdown .ant-dropdown-menu {
+    max-height: calc(100dvh - 72px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .mobile-more-dropdown .ant-dropdown-menu-item,
+  .mobile-more-dropdown .ant-dropdown-menu-submenu-title {
+    min-height: 44px;
+  }
+}
+
+/* ── 手机端 Header 与触控设备补强 ───────────────────────────────────────── */
+.mobile-header-actions {
+  display: none;
+  flex: 0 0 auto;
+}
+
+@media (hover: none), (pointer: coarse) {
+  .file-card:active,
+  .wl-card:active {
+    transform: scale(0.99);
+  }
+
+  .theme-dark .file-card:active,
+  .theme-dark .wl-card:active {
+    box-shadow:
+      0 1px 2px rgba(2, 7, 18, 0.72),
+      0 4px 12px rgba(9, 24, 58, 0.55);
+  }
+
+  .theme-light .file-card:active,
+  .theme-light .wl-card:active {
+    box-shadow:
+      0 1px 2px rgba(20, 32, 61, 0.1),
+      0 4px 10px rgba(20, 32, 61, 0.1);
+  }
+}
+
+@media (pointer: coarse) {
+  .ant-btn {
+    min-height: 44px;
+  }
+
+  .file-card .ant-btn-sm {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 768px) {
+  .desktop-header-actions {
+    display: none !important;
+  }
+
+  .mobile-header-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .ant-drawer-footer {
+    padding-right: max(16px, env(safe-area-inset-right)) !important;
+    padding-bottom: calc(10px + env(safe-area-inset-bottom)) !important;
+    padding-left: max(16px, env(safe-area-inset-left)) !important;
+  }
+
+  .ant-modal-content {
+    display: flex;
+    max-height: calc(100vh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .ant-modal-body {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+/* ── 卡片网格与 Header 收缩约束 ─────────────────────────────────────────── */
+.app-content-inner,
+.file-grid,
+.file-card,
+.file-card .ant-card-body {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+/*
+ * 网格**不做任何裁剪**。
+ *
+ * 这里踩过两次坑，记下来免得再来第三次：
+ *
+ * 1. 最初是 `overflow: hidden`（为防手机横向溢出）。代价是最外圈卡片的悬停
+ *    阴影被网格边界削平 —— 只有中间那些看着是完整的。
+ * 2. 第一次修改成了 `overflow-x: clip`。clip 相比 hidden 的好处是**不牵连另一
+ *    个轴**（hidden 用在某轴上，另一轴写 visible 也会被当成 auto），所以上下
+ *    方向救回来了；但 **x 轴本身照样在裁**，而左右两列卡片的阴影恰好往 x 方向
+ *    溢出，于是左右边缘依旧被削。
+ *
+ * 结论是网格压根不需要裁：列定义是 `minmax(0, 1fr)`，子项又都有
+ * `min-width: 0 / max-width: 100%`，横向溢不出来。当初那条 overflow 是防御性的，
+ * 没有实际作用，只有副作用。横向兜底交给 .app-content-inner 与 html/body/#root。
+ */
+.file-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  max-width: 100%;
+}
+
+.file-grid > * {
+  min-width: 0;
+}
+
+.file-card {
+  overflow: hidden;
+}
+
+@media (min-width: 769px) and (max-width: 1024px) {
+  .file-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1025px) {
+  .file-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .mobile-menu-btn,
+  .mobile-more-btn {
+    width: 44px !important;
+    min-width: 44px !important;
+    max-width: 44px !important;
+    height: 44px !important;
+    min-height: 44px !important;
+    max-height: 44px !important;
+    padding: 0 !important;
+  }
+
+  /*
+   * 两个图标必须分别给尺寸，不能共用一个 font-size。
+   *
+   * 同样 1em 下，两者的字形占位差了一个数量级（viewBox 均为 896 单位）：
+   *   MenuOutlined  三条横杠，绘制宽 800 单位（0.89em），绘制高 696 单位
+   *   MoreOutlined  竖排三点，绘制宽仅 112 单位（0.125em），绘制高 672 单位
+   * 所以统一 font-size 的结果是左侧汉堡看起来明显比右侧的点大一圈。
+   *
+   * 20 / 22 是按绘制高度对齐后再补一点视觉重量：
+   *   20 × 0.777 ≈ 15.5px，22 × 0.75 ≈ 16.5px
+   * 点阵本身墨迹量只有横杠的约六分之一，略高一点才读作同一档。
+   */
+  .mobile-menu-btn .anticon {
+    font-size: 20px !important;
+  }
+
+  .mobile-more-btn .anticon {
+    font-size: 22px !important;
+  }
+
+  .file-card-header {
+    flex-wrap: wrap;
+  }
+
+  .file-card-title-info {
+    flex: 1 1 160px !important;
+    min-width: 0;
+  }
+
+  .file-card-actions {
+    max-width: 100%;
+    margin-left: auto;
+  }
+}
+
+/* ── 抽屉遮罩：模糊背景 ─────────────────────────────────────────────────── */
+/*
+ * 对齐 antd 官网 Drawer 的 blur 示例（那个 demo 的做法是
+ * `styles={{ mask: { backdropFilter: 'blur(10px)' } }}`）。
+ *
+ * 写成 CSS 而不是给每个 Drawer 加 styles 参数：项目里有 9 个抽屉（移动端筛选、
+ * 更新日志、编辑、密码、指定负责人、日志、账号、授权、上传审核），逐个传参一定
+ * 会漏，而且以后新增抽屉还得记得加。一条选择器全部覆盖，新抽屉自动继承。
+ *
+ * 半透明底色仍然保留 —— 只做模糊不压暗的话，浅色页面上的抽屉与背景对比不足，
+ * 模糊反而让人分不清哪一层是可交互的。
+ */
+.ant-drawer-mask {
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+/*
+ * 抽屉里的表格：单行显示，超出用省略号。
+ *
+ * 默认的 Table 会让长文本换行，于是行高参差不齐，一屏能看的记录数大幅减少，
+ * 扫读时也很难对齐列。配合列定义上的 `ellipsis: true` 与外层的 Tooltip，
+ * 完整内容仍然拿得到。
+ *
+ * `white-space: nowrap` 必须配 `max-width` 才生效于 table-layout: fixed 之外的
+ * 情况，而 antd 的 Table 在给了列宽之后就是 fixed 布局，所以这里只需管换行。
+ */
+.wl-drawer-table .ant-table-cell {
+  white-space: nowrap;
+}
+
+/* ── 导航栏：无底边线 ───────────────────────────────────────────────────── */
+/*
+ * antd 的 Layout.Header 自带一条 border-bottom 的视觉惯例，这里靠内联 boxShadow
+ * 表达层次，底线由 App.tsx 那侧移除。此处只兜住 antd 未来可能加回来的默认值。
+ */
+.app-header {
+  border-bottom: none !important;
+}
+
+/* 搜索框聚焦时只点亮导航栏底部 1px 流光，其他导航控件不会触发。 */
+.theme-light .app-header,
+.theme-dark .app-header {
+  --header-search-streamer: var(--wl-header-streamer);
+}
+
+.app-header::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  height: 1px;
+  background: var(--header-search-streamer);
+  background-size: 300% 100%;
+  background-position: 0% 50%;
+  content: '';
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  will-change: background-position, opacity;
+}
+
+.app-header.is-search-focused::after {
+  opacity: 1;
+  animation: header-search-streamer-flow 3s linear infinite;
+}
+
+@keyframes header-search-streamer-flow {
+  to { background-position: 150% 50%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-header.is-search-focused::after {
+    animation: none;
+    background-position: 50% 50%;
+  }
+}
+
+/* ── 欢迎卡：保留静态渐变背景，不再播放悬停外部流光 ─────────────────────── */
+.intro-card-shell {
+  margin-bottom: 24px;
+}
+
+.intro-card-shell .intro-card {
+  position: relative;
+  z-index: 1;
+  margin-bottom: 0;
+  box-shadow: none !important;
+}
+
+.theme-menu-label {
+  display: flex;
+  min-width: 128px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.theme-menu-accessories {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+/*
+ * PC 卡片比手机宽得多，直接把渐变画在卡片盒子上会分别拉伸横纵坐标。
+ * 这里以接近移动端视觉比例的 9:4 画布承载用户提供的原始渐变，再将整张
+ * 画布按宽度等比放大并居中裁切；颜色、落点和 55% 过渡点均保持不变。
+ */
+@media (min-width: 769px) {
+  .intro-card-shell .intro-card {
+    isolation: isolate;
+    overflow: hidden;
+  }
+
+  .theme-light .intro-card-shell .intro-card,
+  .theme-dark .intro-card-shell .intro-card {
+    background: var(--wl-intro-gradient) !important;
+  }
+
+  .intro-card-shell .intro-card::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    z-index: 0;
+    width: 100%;
+    aspect-ratio: 9 / 4;
+    border-radius: inherit;
+    pointer-events: none;
+    transform: translate(-50%, -50%);
+  }
+
+  .theme-light .intro-card-shell .intro-card::before,
+  .theme-dark .intro-card-shell .intro-card::before {
+    background: var(--wl-intro-gradient);
+  }
+
+  .intro-card-shell .intro-card .ant-card-body {
+    position: relative;
+    z-index: 1;
+  }
+}
+
+/* ── 欢迎卡排序按钮：默认有底色，悬停切为半透明主色 ───────────────────── */
+.theme-light .intro-sort-button.is-idle {
+  background: rgba(0, 0, 0, 0.05) !important;
+}
+
+.theme-dark .intro-sort-button.is-idle {
+  color: rgb(245 247 255 / 50%) !important;
+  background: rgba(255, 255, 255, 0.14) !important;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .theme-light .intro-sort-button.is-idle:hover {
+    color: rgb(255 255 255 / 92%) !important;
+    background: rgba(22, 119, 255, 0.18) !important;
+  }
+
+  .theme-dark .intro-sort-button.is-idle:hover {
+    color: rgba(255, 255, 255, 0.92) !important;
+    background: rgba(64, 150, 255, 0.28) !important;
+  }
+}
+
+.theme-light .intro-sort-button.is-idle:focus-visible {
+  background: rgba(22, 119, 255, 0.18) !important;
+}
+
+.theme-dark .intro-sort-button.is-idle:focus-visible {
+  background: rgba(64, 150, 255, 0.28) !important;
+}
+
+/* ── 抽屉关闭按钮：移到抽屉外侧左上角 ───────────────────────────────────── */
+/*
+ * 只在 PC 端生效。手机上抽屉是满宽的，按钮挪到左外侧会直接跑出屏幕，
+ * 所以窄屏保留 antd 的原位（标题栏内）。
+ *
+ * 关键是三层 overflow 都要放开：antd 默认给 .ant-drawer-content 设了 auto，
+ * 只改 wrapper 的话按钮会被 content 裁掉。放开之后滚动交给 .ant-drawer-body
+ * 自己承担（它本来就有 overflow: auto），布局不受影响。
+ *
+ * 位置：距抽屉左边 15px、距页面顶部 15px。left 用 -51px = 36px 按钮宽 + 15px 间距。
+ * 主题色能生效的前提是 body 上有 .theme-dark / .theme-light —— 抽屉是 portal 到
+ * body 的，挂在 Layout 上的那份类名它拿不到，见 App.tsx 里同步 body class 的 effect。
+ */
+@media (min-width: 769px) {
+  .ant-drawer-content-wrapper,
+  .ant-drawer-content,
+  .ant-drawer-header {
+    overflow: visible;
+  }
+
+  .ant-drawer-right .ant-drawer-close {
+    position: absolute;
+    top: 15px;
+    left: -51px;
+    z-index: 1;
+    display: flex;
+    width: 36px;
+    height: 36px;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    border-radius: 8px;
+    transition: background 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+  }
+
+  .theme-light .ant-drawer-right .ant-drawer-close {
+    background: #ffffff;
+    color: rgba(0, 0, 0, 0.65);
+    box-shadow:
+      0 1px 2px rgba(20, 32, 61, 0.14),
+      0 3px 8px rgba(20, 32, 61, 0.12);
+  }
+
+  .theme-dark .ant-drawer-right .ant-drawer-close {
+    background: #192442;
+    color: #aab3c2;
+    box-shadow:
+      0 1px 2px rgba(2, 7, 18, 0.72),
+      0 5px 14px rgba(2, 8, 24, 0.5);
+  }
+
+  .theme-light .ant-drawer-right .ant-drawer-close:hover {
+    background: #ffffff;
+    color: rgba(0, 0, 0, 0.88);
+    box-shadow:
+      0 2px 4px rgba(20, 32, 61, 0.18),
+      0 6px 16px rgba(20, 32, 61, 0.16);
+  }
+
+  .theme-dark .ant-drawer-right .ant-drawer-close:hover {
+    background: #203056;
+    color: #f5f7ff;
+    box-shadow:
+      0 2px 5px rgba(2, 7, 18, 0.78),
+      0 8px 20px rgba(3, 12, 34, 0.62);
+  }
+
+  /* 标题栏里腾出来的位置补回去，否则标题会左移一个按钮的宽度 */
+  .ant-drawer-right .ant-drawer-header-title {
+    flex-direction: row;
+  }
+}
+
+/* ── 主题配置工作台：真实页面预览 + 稳定编辑区 ─────────────────────────── */
+.app-shell {
+  --theme-workspace-width: 440px;
+  --theme-workspace-collapsed-width: 56px;
+}
+
+.theme-workspace-active .app-header {
+  right: var(--theme-workspace-width) !important;
+}
+
+.theme-workspace-active.theme-workspace-is-collapsed .app-header {
+  right: var(--theme-workspace-collapsed-width) !important;
+}
+
+.theme-workspace-active .app-main-layout {
+  margin-right: var(--theme-workspace-width);
+  transition: margin-right 0.2s ease;
+}
+
+.theme-workspace-active.theme-workspace-is-collapsed .app-main-layout {
+  margin-right: var(--theme-workspace-collapsed-width);
+}
+
+.theme-workspace-panel {
+  --theme-workspace-width: 440px;
+  --theme-workspace-collapsed-width: 56px;
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 220;
+  display: flex;
+  width: var(--theme-workspace-width);
+  box-sizing: border-box;
+  flex-direction: column;
+  color: #141414;
+  background: #ffffff;
+  border-left: 1px solid #d9d9d9;
+  box-shadow: -8px 0 24px rgba(20, 32, 61, 0.12);
+}
+
+.theme-workspace-panel.is-collapsed {
+  width: var(--theme-workspace-collapsed-width);
+  align-items: center;
+  padding: 12px 8px;
+  gap: 12px;
+}
+
+.theme-workspace-panel.is-collapsed .ant-btn {
+  width: 40px;
+  height: 40px;
+}
+
+.theme-workspace-header {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  min-height: 72px;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  overflow: hidden;
+  background: linear-gradient(180deg, #eef7ff 0%, #f7fbff 64%, #ffffff 100%);
+  border-bottom: 0;
+}
+
+.theme-workspace-header::before {
+  position: absolute;
+  z-index: 0;
+  inset: -26px -22px -8px;
+  content: '';
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 14% 5%, rgba(96, 165, 250, 0.56) 0%, rgba(125, 211, 252, 0.3) 25%, transparent 58%),
+    radial-gradient(ellipse at 50% -8%, rgba(56, 189, 248, 0.4) 0%, rgba(186, 230, 253, 0.24) 30%, transparent 62%),
+    radial-gradient(ellipse at 84% 2%, rgba(167, 139, 250, 0.38) 0%, rgba(196, 181, 253, 0.2) 28%, transparent 60%);
+  filter: blur(8px);
+  opacity: 0.92;
+}
+
+.theme-workspace-header::after {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  content: '';
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.18) 52%, rgba(255, 255, 255, 0.74) 100%);
+}
+
+.theme-workspace-header-copy,
+.theme-workspace-header-actions {
+  position: relative;
+  z-index: 1;
+}
+
+.theme-workspace-header-copy {
+  min-width: 0;
+}
+
+.theme-workspace-header-copy .ant-typography {
+  margin: 0 !important;
+  color: #141414 !important;
+}
+
+.theme-workspace-header-copy > .ant-typography:last-child {
+  display: block;
+  overflow: hidden;
+  color: rgba(20, 20, 20, 0.5) !important;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.theme-workspace-header-actions .ant-btn-text {
+  color: rgba(20, 20, 20, 0.72);
+  background: rgba(255, 255, 255, 0.54);
+  border: 1px solid rgba(71, 85, 105, 0.12);
+  backdrop-filter: blur(8px);
+}
+
+.theme-workspace-header-actions .ant-btn-text:hover {
+  color: #141414 !important;
+  background: rgba(255, 255, 255, 0.88) !important;
+  border-color: rgba(71, 85, 105, 0.2) !important;
+}
+
+.theme-workspace-body {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  padding: 20px 16px 16px;
+  gap: 16px;
+  overflow-y: auto;
+  background: #ffffff;
+  mask-image: linear-gradient(to bottom, transparent 0, #000 18px, #000 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 18px, #000 100%);
+}
+
+.theme-workspace-mode-switch {
+  flex: none;
+  color: #595959 !important;
+  background: #f4f6fb !important;
+}
+
+.theme-workspace-mode-switch .ant-segmented-item {
+  color: #595959 !important;
+}
+
+.theme-workspace-mode-switch .ant-segmented-item-selected {
+  color: #141414 !important;
+  background: #ffffff !important;
+}
+
+.theme-workspace-body > .ant-collapse {
+  flex: none;
+  background: #ffffff;
+}
+
+.theme-workspace-field-row {
+  display: grid;
+  grid-template-columns: 112px minmax(150px, 1fr) 32px;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.theme-workspace-field-label {
+  color: #262626 !important;
+  white-space: nowrap;
+}
+
+.theme-workspace-color-editor {
+  display: block;
+  min-width: 0;
+}
+
+.theme-workspace-color-editor .ant-input-affix-wrapper {
+  min-width: 0;
+  padding: 3px 8px 3px 4px;
+}
+
+.theme-workspace-color-editor .ant-input-prefix {
+  margin-inline-end: 7px;
+}
+
+.theme-workspace-color-editor .ant-color-picker-trigger {
+  width: 26px;
+  height: 26px;
+  padding: 2px;
+  border: 0;
+  box-shadow: none;
+}
+
+.theme-workspace-color-editor .ant-input {
+  min-width: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+}
+
+.theme-workspace-array-field {
+  margin-bottom: 18px;
+}
+
+.theme-workspace-array-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.theme-workspace-color-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.theme-workspace-color-stop {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) 28px;
+  align-items: center;
+  gap: 4px;
+}
+
+.theme-workspace-color-stop .theme-workspace-color-editor {
+  min-width: 0;
+}
+
+.theme-workspace-color-stop .ant-color-picker-trigger {
+  width: 22px;
+  height: 22px;
+}
+
+.theme-workspace-color-stop .ant-input-affix-wrapper {
+  padding-right: 5px;
+}
+
+.theme-workspace-color-stop .ant-input {
+  padding-inline: 0;
+  font-size: 11px;
+}
+
+.theme-workspace-number-list {
+  width: 100%;
+}
+
+.theme-workspace-number-row {
+  display: grid;
+  grid-template-columns: 112px minmax(120px, 1fr) 32px;
+  align-items: center;
+  gap: 8px;
+}
+
+.theme-workspace-number-row .ant-input-number-group-wrapper,
+.theme-workspace-number-row .ant-input-number {
+  width: 100%;
+}
+
+.theme-workspace-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px max(12px, env(safe-area-inset-bottom));
+  gap: 12px;
+  background: #ffffff;
+  border-top: 1px solid #f0f0f0;
+}
+
+.theme-workspace-footer > .ant-btn-primary {
+  flex-shrink: 0;
+}
+
+@media (max-width: 768px) {
+  .theme-workspace-active .app-header,
+  .theme-workspace-active.theme-workspace-is-collapsed .app-header {
+    right: 0 !important;
+  }
+
+  .theme-workspace-active .app-main-layout {
+    margin-right: 0;
+    padding-bottom: 56dvh;
+  }
+
+  .theme-workspace-active.theme-workspace-is-collapsed .app-main-layout {
+    margin-right: 0;
+    padding-bottom: calc(64px + env(safe-area-inset-bottom));
+  }
+
+  .theme-workspace-panel {
+    top: auto;
+    left: 0;
+    width: 100%;
+    height: 56dvh;
+    border-top: 1px solid #d9d9d9;
+    border-left: 0;
+    box-shadow: 0 -8px 24px rgba(20, 32, 61, 0.14);
+  }
+
+  .theme-workspace-panel.is-collapsed {
+    width: 100%;
+    height: calc(64px + env(safe-area-inset-bottom));
+    flex-direction: row;
+    justify-content: center;
+    padding: 10px max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  }
+
+  .theme-workspace-header {
+    min-height: 64px;
+    padding: 10px 12px;
+  }
+
+  .theme-workspace-header-copy .ant-typography.ant-typography-h4 {
+    font-size: 16px;
+  }
+
+  .theme-workspace-body {
+    padding: 18px 12px 12px;
+  }
+
+  .theme-workspace-field-row {
+    grid-template-columns: 104px minmax(120px, 1fr) 32px;
+  }
+
+  .theme-workspace-footer {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .theme-workspace-footer > .ant-space {
+    justify-content: space-between;
+  }
+
+  .theme-workspace-footer > .ant-btn-primary {
+    width: 100%;
+  }
+}
+
+/* ── 首页项目网格骨架屏 ─────────────────────────────────────────────────── */
+.file-grid-skeleton {
+  gap: 16px;
+  padding: 4px;
+}
+
+.project-skeleton-card {
+  min-height: 150px;
+  pointer-events: none;
+}
+
+.project-skeleton-card:nth-child(n + 2) {
+  display: none;
+}
+
+@media (min-width: 769px) and (max-width: 1024px) {
+  .project-skeleton-card:nth-child(2) {
+    display: block;
+  }
+}
+
+@media (min-width: 1025px) {
+  .project-skeleton-card:nth-child(-n + 3) {
+    display: block;
+  }
+}
+
+/* ── 消息中心 ───────────────────────────────────────────────────────────── */
+.notification-item {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 14px;
+  background: var(--wl-card-bg);
+  border: 1px solid var(--wl-border);
+  border-radius: var(--wl-control-radius);
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.notification-item:hover,
+.notification-item:focus-visible,
+.notification-item.is-selected {
+  border-color: var(--wl-primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--wl-primary) 14%, transparent);
+}
+
+.notification-item.is-unread {
+  background: color-mix(in srgb, var(--wl-primary) 7%, var(--wl-card-bg));
+}
+
+.notification-item-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.notification-item-time {
+  flex-shrink: 0;
+  font-size: 11px;
+}
+
+.notification-item-summary {
+  margin: 8px 0 0 !important;
+  color: var(--wl-text-secondary);
+  font-size: 13px;
+}
+
+.notification-item-detail {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--wl-split);
+}
+
+
+/* ── 导航消息入口与移动端无悬浮提示 ───────────────────────────────────── */
+@media (min-width: 769px) {
+  /* Badge 的基线盒模型与用户入口统一后，再按视觉中心轻微下移。 */
+  .desktop-notification-badge {
+    transform: translateY(1px);
+  }
+}
+
+@media (max-width: 768px) {
+  /* 禁止页面根滚动继续触发浏览器下拉刷新；抽屉内容仍可独立滚动。 */
+  html,
+  body,
+  #root {
+    overscroll-behavior-y: none;
+  }
+
+  .ant-drawer-body {
+    overscroll-behavior-y: contain;
+  }
+
+  /* 手机没有稳定 hover，所有帮助型 Tooltip 在移动布局中均不展示。 */
+  .ant-tooltip {
+    display: none !important;
+  }
+
+  /* 链接背景与复制、删除操作统一成 44px 触控高度。 */
+  .file-card-link-row .file-card-link {
+    display: flex;
+    height: 44px;
+    min-height: 44px;
+    box-sizing: border-box;
+    align-items: center;
+  }
+
+  .file-card-link-row .file-card-link-action.ant-btn {
+    width: 44px;
+    min-width: 44px;
+    max-width: 44px;
+    height: 44px;
+    min-height: 44px;
+    max-height: 44px;
+    padding: 0;
+  }
+}
+
+@media (max-width: 768px) {
+  .notification-item-heading {
+    flex-direction: column;
+    gap: 4px;
+  }
+}
+
+/* ── 主题方案品牌资源：只承载装饰，永不接管导航与卡片交互 ─────────────── */
+.app-header {
+  justify-content: flex-start !important;
+}
+
+.app-header .header-brand,
+.app-header .header-search,
+.app-header .desktop-header-actions,
+.app-header .mobile-menu-btn,
+.app-header .mobile-header-actions {
+  position: relative;
+  z-index: 2;
+}
+
+.header-atmosphere-zone {
+  position: relative;
+  z-index: 0;
+  display: flex;
+  /*
+   * 区域尺寸必须跟随图片实际渲染尺寸，不能先用 flex-grow 撑满剩余空间再把
+   * 小图缩小居中摆在一个大方框里（此前的 bug：选中框远大于可见图片）。
+   * flex-basis:auto（即 flex-grow:0）让这个 item 按内容（里面 img 的渲染
+   * 尺寸）确定宽度；flex-shrink:1 仍保留，窗口变窄、可用空间不够时会跟着
+   * img 一起收缩，避免把搜索框或右侧操作区顶出去、造成溢出。九宫格定位由
+   * App.tsx 内联的 justify-content/align-items 决定（每张图片的定位值不同），
+   * 这里只留没有图片时的默认值。
+   */
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 320px;
+  max-height: 66px;
+  align-items: center;
+  justify-content: center;
+  margin: 0 10px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.header-atmosphere-zone:empty {
+  display: none;
+}
+
+/*
+ * 标题左侧已不再提供氛围图入口（未预留展示空间），左右两侧不再需要靠 CSS
+ * 强制清零再由「前面是否有空 zone」的兜底选择器重新注入间距 —— 桌面端左右
+ * 边距直接使用 App.tsx 内联的 marginLeft:28 / marginRight:24（对齐侧栏宽度
+ * 220 + 内边距 28）。flex item 之间不存在 margin 折叠，右侧唯一保留的导航栏
+ * 氛围图 zone 为空（display:none）时不会影响这个内联边距。
+ */
+.app-header .header-search {
+  width: 100%;
+  min-width: 0;
+  flex: 0 1 400px;
+}
+
+.app-header .desktop-header-actions {
+  margin-left: auto;
+}
+
+.theme-atmosphere {
+  display: block;
+  user-select: none;
+  pointer-events: none;
+}
+
+/*
+ * 精确 width/height 像素值来自 App.tsx 内联 style（图片原始尺寸 × scale%，
+ * scale 支持 0~200%）。scale<=100% 时渲染尺寸不超过父容器的
+ * max-width/max-height，容器随之收缩到刚好包裹图片；scale>100% 放大后若
+ * 超出父容器的固定上限，由父容器的 overflow:hidden 按九宫格定位裁切，
+ * 不会撑大导航栏或挤走其它控件。
+ */
+.theme-header-atmosphere {
+  flex-shrink: 0;
+}
+
+/*
+ * “上传新项目”卡片背景：容器（.theme-upload-card-atmosphere-box）铺满整卡，
+ * 按九宫格定位值做 flex 对齐；图片保持原始比例，用百分比 max-width/max-height
+ * （= 展示比例 scale%）限制渲染尺寸，绝不裁切或拉伸变形。
+ *
+ * 上传卡没有 .ant-card-body 包裹层，装饰图容器与流光遮罩（z-index:1，「盖住
+ * 中心露出外缘」的不透明前景层）共享同一层叠上下文；必须显式高于遮罩才不会
+ * 被遮挡，同时仍低于 `.upload-card.streamer-card > *` 规则赋予真实内容的
+ * z-index:2，保证按钮、文案和进度条始终在背景图之上可交互。
+ */
+.upload-card.streamer-card > .theme-upload-card-atmosphere-box {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.theme-upload-card-atmosphere {
+  /* 精确 width/height 像素值来自 App.tsx 内联 style（按图片原始尺寸 ×
+     scale% 计算）；这里不再设 width:auto/height:auto，避免覆盖内联值。 */
+  flex-shrink: 0;
+}
+
+.theme-workspace-brand-assets-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 12px;
+}
+
+.theme-workspace-brand-assets-title > .ant-typography:last-child,
+.theme-workspace-asset-heading > div > .ant-typography:last-child,
+.theme-workspace-asset-hint {
+  display: block;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.theme-workspace-asset-list {
+  display: grid;
+  gap: 12px;
+}
+
+.theme-workspace-asset-slot {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  background: #f8fbff;
+  border: 1px solid #e3edf8;
+  border-radius: 10px;
+}
+
+.theme-workspace-asset-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.theme-workspace-asset-heading > div {
+  min-width: 0;
+}
+
+.theme-workspace-asset-heading .ant-tag {
+  flex-shrink: 0;
+  margin-inline-end: 0;
+}
+
+.theme-workspace-asset-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 6px 8px;
+  overflow: hidden;
+  background: #ffffff;
+  border: 1px solid #edf2f7;
+  border-radius: 8px;
+}
+
+.theme-workspace-asset-preview img {
+  display: block;
+  width: 100%;
+  max-height: 72px;
+  object-fit: contain;
+}
+
+.theme-workspace-asset-preview .ant-typography {
+  white-space: nowrap;
+  font-size: 11px;
+}
+
+.theme-workspace-asset-actions {
+  width: 100%;
+}
+
+.theme-workspace-asset-scale {
+  display: grid;
+  gap: 4px;
+  padding-top: 6px;
+}
+
+.theme-workspace-asset-scale-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.theme-workspace-asset-scale-label > .ant-typography {
+  font-size: 12px;
+}
+
+.theme-workspace-asset-position {
+  display: grid;
+  gap: 8px;
+  padding-top: 10px;
+}
+
+.theme-workspace-asset-position-row {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.theme-workspace-asset-position-row > .ant-typography {
+  font-size: 12px;
+}
+
+.theme-workspace-asset-position-row .ant-segmented {
+  min-width: 0;
+}
+
+@media (max-width: 1180px) {
+  .header-atmosphere-zone {
+    display: none !important;
+  }
+
+  .app-header .header-search {
+    margin-left: 28px !important;
+  }
+}
+
+/*
+ * 工作台打开时导航栏会收窄让位给右侧面板，但氛围图配置工作台本身就是要在
+ * 这个状态下实时看到导航栏效果，不能强制隐藏（此前的 bug）。新的渲染模型
+ * 已经是「图片多大、展示区域就多大」，收窄后空间不够时交给下面的 flex-shrink
+ * 和 max-width 自然收缩，不会出现图片被压扁变形的问题。
+ */
+
+@media (max-width: 768px) {
+  /* JS 在窄屏不创建图片节点；此规则是方向切换与缓存渲染时的安全兜底。 */
+  .theme-atmosphere,
+  .header-atmosphere-zone,
+  .theme-upload-card-atmosphere-box {
+    display: none !important;
+  }
+
+  .app-header .header-search {
+    margin-left: 0 !important;
+  }
+
+  .theme-workspace-asset-preview {
+    grid-template-columns: 1fr;
+  }
+
+  .theme-workspace-asset-preview .ant-typography {
+    white-space: normal;
+  }
+}

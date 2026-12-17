@@ -1,0 +1,156 @@
+{# 新项目上传审核确认页。
+
+   与授权审批页同样是两段式：GET 只渲染，POST 才落库。理由相同 —— 邮箱安全
+   网关会自动预取邮件里的链接，GET 有副作用就等于每封审核邮件一发出就自动
+   通过了，而这道关卡恰恰是拦未审内容的。
+
+   「下载查看」刻意做成下载而不是内嵌预览：待审内容是**未经审核的任意 HTML**，
+   在管理域内联渲染它意味着它能读到管理员的会话 Cookie —— 那正是这道关卡想
+   防的事。下载到本地打开，它就碰不到平台的任何凭据。
+
+   mode = "confirm" | "result" | "invalid"
+#}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" sizes="132x128" href="/assets/favicon.png">
+<link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+<meta name="robots" content="noindex, nofollow">
+<title>新项目上传审核 · 原型极速分享平台</title>
+<style>
+  :root { color-scheme: light; --bg:{{ ui_theme.light.pageBg }};
+          --card:{{ ui_theme.light.cardBg }}; --fg:{{ ui_theme.light.textPrimary }};
+          --muted:{{ ui_theme.light.textSecondary }}; --line:{{ ui_theme.light.border }};
+          --brand:{{ ui_theme.light.primary }}; --radius:{{ ui_theme.light.cardRadius }}px;
+          --control-radius:{{ ui_theme.light.controlRadius }}px;
+          --ok:#137333; --err:#c5221f; --warn:#8a6d1f; --warnbg:#fff8e1; }
+  @media (prefers-color-scheme: dark) {
+    :root { color-scheme:dark; --bg:{{ ui_theme.dark.pageBg }};
+            --card:{{ ui_theme.dark.cardBg }}; --fg:{{ ui_theme.dark.textPrimary }};
+            --muted:{{ ui_theme.dark.textSecondary }}; --line:{{ ui_theme.dark.border }};
+            --brand:{{ ui_theme.dark.primary }}; --radius:{{ ui_theme.dark.cardRadius }}px;
+            --control-radius:{{ ui_theme.dark.controlRadius }}px;
+            --ok:#81c995; --err:#f28b82; --warn:#e8c56a;
+            --warnbg:rgba(232,197,106,.12); }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; min-height:100dvh; display:flex; align-items:center;
+         justify-content:center; background:var(--bg); color:var(--fg);
+         font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",
+                     "Microsoft YaHei",sans-serif; padding:24px;
+         padding-bottom:max(24px, env(safe-area-inset-bottom)); }
+  .card { background:var(--card); width:100%; max-width:520px; min-width:0;
+          padding:32px 36px; overflow-wrap:anywhere;
+          border-radius:var(--radius); box-shadow:0 1px 3px rgba(0,0,0,.12); }
+  h1 { font-size:18px; margin:0 0 6px; }
+  .sub { font-size:13px; color:var(--muted); margin:0 0 18px; line-height:1.6; }
+  table { border-collapse:collapse; width:100%; margin:0 0 18px; font-size:14px; }
+  td { padding:6px 0; vertical-align:top; line-height:1.6; }
+  td.k { color:var(--muted); white-space:nowrap; padding-right:16px; width:82px; }
+  td.v { word-break:break-all; }
+  .notice { background:var(--warnbg); color:var(--warn); font-size:13px;
+            line-height:1.7; padding:12px 14px; border-radius:8px; margin:0 0 18px; }
+  .files { font-size:12px; color:var(--muted); font-family:Menlo,Consolas,monospace;
+           background:rgba(127,127,127,.1); border-radius:6px; padding:10px 12px;
+           margin:0 0 18px; max-height:160px; overflow:auto; line-height:1.7; }
+  .actions { display:flex; gap:12px; }
+  form { flex:1; margin:0; }
+  button { width:100%; min-height:44px; padding:11px; font-size:14px; font-weight:500;
+           border:0; border-radius:var(--control-radius); cursor:pointer; }
+  button.agree { background:var(--brand); color:#fff; }
+  button.reject { background:transparent; color:var(--fg);
+                  border:1px solid var(--line); }
+  .dl { display:inline-block; font-size:13px; color:var(--brand);
+        text-decoration:none; margin:0 0 18px; }
+  .note { font-size:12px; color:var(--muted); margin:18px 0 0; line-height:1.6; }
+  .big { font-size:15px; line-height:1.7; margin:0 0 8px; }
+  .big.ok { color:var(--ok); }
+  .big.err { color:var(--err); }
+  @media (max-width:480px) {
+    body { padding:16px; padding-bottom:max(16px, env(safe-area-inset-bottom)); }
+    .card { padding:24px 20px; }
+  }
+  @media (max-width:360px) {
+    .actions { flex-direction:column; }
+    .actions form { width:100%; }
+  }
+</style>
+</head>
+<body>
+<div class="card">
+{% if mode == 'confirm' %}
+  <h1>新项目上传待审核</h1>
+  <p class="sub">这是来自外部邮箱账号的上传。打开本页面尚未做出任何决定。</p>
+
+  <div class="notice">
+    该内容存放在<strong>隔离区</strong>，尚未发布 —— 项目列表里看不到它，
+    也没有任何可访问的链接。通过审核后才会正式发布。
+  </div>
+
+  <table>
+    <tr><td class="k">上传者</td><td class="v">{{ uploader_name }}</td></tr>
+    <tr><td class="k">部门</td><td class="v">{{ uploader_dept }}</td></tr>
+    <tr><td class="k">邮箱</td><td class="v">{{ uploader_email }}</td></tr>
+    <tr><td class="k">项目标题</td><td class="v">{{ title or '（未能从内容中解析）' }}</td></tr>
+    <tr><td class="k">文件</td><td class="v">{{ original_name }}（{{ kind_label }}，{{ size_kb }} KB）</td></tr>
+    {% if description %}
+    <tr><td class="k">说明</td><td class="v">{{ description }}</td></tr>
+    {% endif %}
+    <tr><td class="k">上传时间</td><td class="v">{{ created_at }}</td></tr>
+    <tr><td class="k">校验值</td><td class="v" style="font-family:Menlo,monospace;font-size:12px;">{{ sha256 }}</td></tr>
+  </table>
+
+  {% if entries %}
+  <div class="files">
+    压缩包内 {{ entry_count }} 个文件{% if entry_count > entries|length %}（列出前 {{ entries|length }} 个）{% endif %}：<br>
+    {% for name in entries %}{{ name }}<br>{% endfor %}
+  </div>
+  {% endif %}
+
+  {% if invalid_zip %}
+  <div class="notice">
+    这个 ZIP 无法解析，很可能不是有效的压缩包。建议直接拒绝。
+  </div>
+  {% endif %}
+
+  <a class="dl" href="/uploads/download?t={{ token_q }}">下载文件查看内容 ↓</a>
+  <p class="note" style="margin-top:0;">
+    刻意提供下载而不是在线预览：待审内容是未经审核的任意 HTML，
+    在本站内联渲染它会让它有机会读到你的登录凭据。下载到本地打开是安全的。
+  </p>
+
+  <div class="actions">
+    <form method="POST" action="/uploads/review">
+      <input type="hidden" name="t" value="{{ token }}">
+      <input type="hidden" name="confirm" value="yes">
+      <input type="hidden" name="decision" value="approve">
+      <button type="submit" class="agree">通过并发布</button>
+    </form>
+    <form method="POST" action="/uploads/review">
+      <input type="hidden" name="t" value="{{ token }}">
+      <input type="hidden" name="confirm" value="yes">
+      <input type="hidden" name="decision" value="reject">
+      <button type="submit" class="reject">拒绝</button>
+    </form>
+  </div>
+
+  <p class="note">
+    通过后该项目会以上传者为负责人正式发布。拒绝会立即删除隔离区里的文件。
+    本链接只能使用一次；{{ ttl_days }} 天内无人处理，系统会自动拒绝。
+  </p>
+{% elif mode == 'result' %}
+  <h1>处理完成</h1>
+  <p class="big {{ 'ok' if approved else 'err' }}">{{ result_text }}</p>
+  <p class="sub">已通过邮件通知上传者。本链接已失效。</p>
+  <p class="note">如需调整，可登录系统在「上传审核」界面查看历史记录。</p>
+{% else %}
+  <h1>链接已失效</h1>
+  <p class="sub">这个审核链接已被使用过、已过期，或者该上传已经被处理
+    （也可能是超时后被系统自动拒绝了）。</p>
+  <p class="note">如仍需处理，请登录系统在「上传审核」界面直接操作。</p>
+{% endif %}
+</div>
+</body>
+</html>

@@ -1,0 +1,256 @@
+{# 登录页与资料完善页。
+
+   刻意做成服务端渲染的独立页面，不进 React 应用：未登录的人不该为了看一个
+   两步表单先下载整个管理端 bundle，而且登录页在 SPA 里就得处理「未认证时
+   路由到哪」的问题，独立页面没有这个包袱。
+
+   放在 server/views/ 而不是 server/templates/：后者是 vite 的构建输出目录，
+   `npm run build` 会 emptyOutDir 把里面的东西全部清掉 —— 这个坑踩过一次。
+   Flask 通过 ChoiceLoader 同时从两个目录找模板，见 app.create_app()。
+
+   mode = "login" | "profile"
+#}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="/assets/favicon.png">
+<title>{{ '完善资料' if mode == 'profile' else '登录' }} · 原型极速分享平台</title>
+<style>
+  :root { color-scheme: light; --bg:{{ ui_theme.light.pageBg }};
+          --card:{{ ui_theme.light.cardBg }}; --fg:{{ ui_theme.light.textPrimary }};
+          --muted:{{ ui_theme.light.textSecondary }}; --line:{{ ui_theme.light.border }};
+          --brand:{{ ui_theme.light.primary }}; --radius:{{ ui_theme.light.cardRadius }}px;
+          --control-radius:{{ ui_theme.light.controlRadius }}px; --err:#d93025; }
+  @media (prefers-color-scheme: dark) {
+    :root { color-scheme:dark; --bg:{{ ui_theme.dark.pageBg }};
+            --card:{{ ui_theme.dark.cardBg }}; --fg:{{ ui_theme.dark.textPrimary }};
+            --muted:{{ ui_theme.dark.textSecondary }}; --line:{{ ui_theme.dark.border }};
+            --brand:{{ ui_theme.dark.primary }}; --radius:{{ ui_theme.dark.cardRadius }}px;
+            --control-radius:{{ ui_theme.dark.controlRadius }}px; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; min-height:100dvh; display:flex; align-items:center;
+         justify-content:center; background:var(--bg); color:var(--fg);
+         font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",
+                     "Microsoft YaHei",sans-serif; padding:24px;
+         padding-bottom:max(24px, env(safe-area-inset-bottom)); }
+  .card { background:var(--card); width:100%; max-width:400px; min-width:0;
+          padding:36px 36px 30px; overflow-wrap:anywhere;
+          border-radius:var(--radius); box-shadow:0 1px 3px rgba(0,0,0,.12); }
+  h1 { font-size:19px; margin:0 0 6px; }
+  .sub { font-size:13px; color:var(--muted); margin:0 0 24px; line-height:1.6; }
+  label { display:block; font-size:13px; color:var(--muted); margin:0 0 6px; }
+  input { width:100%; padding:10px 12px; font-size:14px; color:var(--fg);
+          background:transparent; border:1px solid var(--line);
+          border-radius:var(--control-radius); margin-bottom:16px; min-width:0; }
+  input:focus { outline:none; border-color:var(--brand); }
+  input:disabled { opacity:.55; }
+  button { width:100%; min-height:44px; padding:11px; font-size:14px; font-weight:500;
+           color:#fff; background:var(--brand); border:0;
+           border-radius:var(--control-radius); cursor:pointer; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  button.ghost { background:transparent; color:var(--brand);
+                 border:1px solid var(--line); margin-top:10px; font-weight:400; }
+  .row { display:flex; gap:10px; align-items:flex-start; }
+  .row input { flex:1; }
+  .row button { width:auto; white-space:nowrap; padding:10px 14px; }
+  .msg { font-size:13px; line-height:1.6; margin:0 0 16px; min-height:20px; }
+  .msg.err { color:var(--err); }
+  .msg.ok { color:var(--brand); }
+  .hint { font-size:12px; color:var(--muted); margin:18px 0 0; line-height:1.6; }
+  .step { display:none; }
+  .step.on { display:block; }
+  @media (max-width:480px) {
+    body { padding:16px; padding-bottom:max(16px, env(safe-area-inset-bottom)); }
+    .card { padding:24px 20px 22px; }
+    input { font-size:16px; }
+  }
+</style>
+</head>
+<body>
+<div class="card">
+{% if mode == 'profile' %}
+  <h1>完善资料</h1>
+  <p class="sub">这是第一次登录，请填写姓名与部门。项目负责人、审批记录都会用到它们。</p>
+  <p class="msg" id="msg"></p>
+  <label for="name">姓名</label>
+  <input id="name" maxlength="32" autocomplete="name" placeholder="请输入真实姓名">
+  <label for="dept">部门</label>
+  <input id="dept" maxlength="64" autocomplete="organization" placeholder="如：产品部">
+  <button id="save">保存并进入</button>
+  <p class="hint">当前登录邮箱：{{ email }}</p>
+{% else %}
+  <h1>原型极速分享平台</h1>
+  <p class="sub">输入邮箱获取验证码即可登录，无需密码。</p>
+  <p class="msg" id="msg"></p>
+
+  <div class="step on" id="step1">
+    <label for="email">邮箱</label>
+    <input id="email" type="email" maxlength="254" autocomplete="email"
+           placeholder="name@tojoy.com">
+    <button id="send">获取验证码</button>
+  </div>
+
+  <div class="step" id="step2">
+    <label for="code">验证码</label>
+    <div class="row">
+      <input id="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code"
+             placeholder="6 位数字">
+      <button id="resend" disabled>60s</button>
+    </div>
+    <button id="verify">登录</button>
+    <button class="ghost" id="back">换个邮箱</button>
+  </div>
+
+  <p class="hint">公司邮箱可直接登录；其他邮箱登录后需要项目负责人授权才能查看项目内容。</p>
+{% endif %}
+</div>
+
+<script>
+(function () {
+  var RETURN_TO = {{ return_to_json | safe }};
+  var msg = document.getElementById('msg');
+
+  function show(text, kind) {
+    msg.textContent = text || '';
+    msg.className = 'msg' + (kind ? ' ' + kind : '');
+  }
+
+  function post(url, body) {
+    return fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify(body)
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (data) {
+        return { status: res.status, data: data };
+      });
+    });
+  }
+
+{% if mode == 'profile' %}
+  var saveBtn = document.getElementById('save');
+  function save() {
+    var name = document.getElementById('name').value;
+    var dept = document.getElementById('dept').value;
+    saveBtn.disabled = true;
+    show('');
+    post('/auth/profile', { name: name, department: dept, returnTo: RETURN_TO })
+      .then(function (r) {
+        if (r.status === 200 && r.data.success) {
+          window.location.replace(r.data.redirectTo || RETURN_TO || '/');
+          return;
+        }
+        show(r.data.message || '保存失败，请重试', 'err');
+        saveBtn.disabled = false;
+      }).catch(function () {
+        show('网络异常，请重试', 'err');
+        saveBtn.disabled = false;
+      });
+  }
+  saveBtn.addEventListener('click', save);
+  document.getElementById('dept').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') save();
+  });
+  document.getElementById('name').focus();
+{% else %}
+  var emailInput = document.getElementById('email');
+  var codeInput = document.getElementById('code');
+  var sendBtn = document.getElementById('send');
+  var resendBtn = document.getElementById('resend');
+  var verifyBtn = document.getElementById('verify');
+  var backBtn = document.getElementById('back');
+  var timer = null;
+
+  // 倒计时用服务端返回的剩余秒数，不自己猜（需求 13.2）——
+  // 本地计时器和服务端的冷却窗口一旦对不上，用户会看到「倒计时结束但仍被拒」。
+  function countdown(seconds) {
+    clearInterval(timer);
+    var left = seconds;
+    resendBtn.disabled = true;
+    resendBtn.textContent = left + 's';
+    timer = setInterval(function () {
+      left -= 1;
+      if (left <= 0) {
+        clearInterval(timer);
+        resendBtn.disabled = false;
+        resendBtn.textContent = '重新发送';
+      } else {
+        resendBtn.textContent = left + 's';
+      }
+    }, 1000);
+  }
+
+  function toStep(n) {
+    document.getElementById('step1').className = n === 1 ? 'step on' : 'step';
+    document.getElementById('step2').className = n === 2 ? 'step on' : 'step';
+    (n === 1 ? emailInput : codeInput).focus();
+  }
+
+  function requestCode(btn) {
+    var email = emailInput.value.trim();
+    if (!email) { show('请输入邮箱', 'err'); return; }
+    btn.disabled = true;
+    show('正在发送…');
+    post('/auth/email/code', { email: email }).then(function (r) {
+      if (r.status === 200 && r.data.success) {
+        show(r.data.message || '验证码已发送，请查收邮件', 'ok');
+        toStep(2);
+        countdown(r.data.cooldown || 60);
+        if (btn === sendBtn) { btn.disabled = false; }
+        return;
+      }
+      show(r.data.message || '发送失败，请稍后再试', 'err');
+      if (r.data.cooldown) { toStep(2); countdown(r.data.cooldown); }
+      btn.disabled = false;
+    }).catch(function () {
+      show('网络异常，请重试', 'err');
+      btn.disabled = false;
+    });
+  }
+
+  function verify() {
+    var email = emailInput.value.trim();
+    var code = codeInput.value.trim();
+    if (!code) { show('请输入验证码', 'err'); return; }
+    verifyBtn.disabled = true;
+    show('');
+    post('/auth/email/verify', { email: email, code: code, returnTo: RETURN_TO })
+      .then(function (r) {
+        if (r.status === 200 && r.data.success) {
+          window.location.replace(r.data.redirectTo || RETURN_TO || '/');
+          return;
+        }
+        show(r.data.message || '验证码不正确或已失效', 'err');
+        verifyBtn.disabled = false;
+        codeInput.select();
+      }).catch(function () {
+        show('网络异常，请重试', 'err');
+        verifyBtn.disabled = false;
+      });
+  }
+
+  sendBtn.addEventListener('click', function () { requestCode(sendBtn); });
+  resendBtn.addEventListener('click', function () { requestCode(resendBtn); });
+  verifyBtn.addEventListener('click', verify);
+  backBtn.addEventListener('click', function () {
+    clearInterval(timer);
+    show('');
+    codeInput.value = '';
+    toStep(1);
+  });
+  emailInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { requestCode(sendBtn); }
+  });
+  codeInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { verify(); }
+  });
+  emailInput.focus();
+{% endif %}
+})();
+</script>
+</body>
+</html>
